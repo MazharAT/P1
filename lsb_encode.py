@@ -1,6 +1,8 @@
+import random
 from PIL import Image
 
-HEADER_BITS = 32  # 32-bit unsigned integer storing byte length (up to ~4 GB)
+HEADER_BITS = 32
+
 
 def bytes_til_bits(data: bytes) -> list[int]:
     bits = []
@@ -9,10 +11,11 @@ def bytes_til_bits(data: bytes) -> list[int]:
             bits.append((byte >> (7 - i)) & 1)
     return bits
 
+
 def bits_til_bytes(bits: list[int]) -> bytes:
     out = bytearray()
     for i in range(0, len(bits), 8):
-        byte_bits = bits[i:i+8]
+        byte_bits = bits[i : i + 8]
         if len(byte_bits) < 8:
             break
         vaerdi = 0
@@ -20,6 +23,56 @@ def bits_til_bytes(bits: list[int]) -> bytes:
             vaerdi = (vaerdi << 1) | b
         out.append(vaerdi)
     return bytes(out)
+
+
+def encode_rate(
+    sti_ind: str,
+    sti_ud: str,
+    rate: float,
+    seed: int | None = 42,
+) -> dict:
+    """
+    Embeds pseudo-random bits into a user-selected fraction (`rate` in [0.0, 1.0])
+    of the image's total RGB LSB capacity.
+    """
+    if not (0.0 <= rate <= 1.0):
+        raise ValueError("rate skal ligge mellem 0.0 og 1.0")
+
+    img = Image.open(sti_ind).convert("RGB")
+    pixels = list(img.getdata())
+
+    max_bits = len(pixels) * 3
+    target_bits = int(round(max_bits * rate))
+
+    rng = random.Random(seed)
+    bits = [rng.randint(0, 1) for _ in range(target_bits)]
+
+    nye_pixels = []
+    bit_index = 0
+    changed_bits = 0
+
+    for r, g, b in pixels:
+        kanaler = [r, g, b]
+        for i in range(3):
+            if bit_index < target_bits:
+                old_lsb = kanaler[i] & 1
+                new_bit = bits[bit_index]
+                if old_lsb != new_bit:
+                    changed_bits += 1
+                kanaler[i] = (kanaler[i] & 0b11111110) | new_bit
+                bit_index += 1
+        nye_pixels.append(tuple(kanaler))
+
+    img.putdata(nye_pixels)
+    img.save(sti_ud, "PNG")
+
+    return {
+        "max_bits": max_bits,
+        "embedded_bits": target_bits,
+        "changed_bits": changed_bits,
+        "actual_change_ratio": (changed_bits / max_bits) if max_bits else 0.0,
+    }
+
 
 def encode(sti_ind: str, besked: str, sti_ud: str) -> None:
     img = Image.open(sti_ind).convert("RGB")
@@ -37,7 +90,7 @@ def encode(sti_ind: str, besked: str, sti_ud: str) -> None:
 
     nye_pixels = []
     bit_index = 0
-    for (r, g, b) in pixels:
+    for r, g, b in pixels:
         kanaler = [r, g, b]
         for i in range(3):
             if bit_index < len(bits):
@@ -47,25 +100,3 @@ def encode(sti_ind: str, besked: str, sti_ud: str) -> None:
 
     img.putdata(nye_pixels)
     img.save(sti_ud, "PNG")
-
-def decode(sti: str) -> str:
-    img = Image.open(sti).convert("RGB")
-    pixels = list(img.getdata())
-
-    bits = []
-    for (r, g, b) in pixels:
-        for kanal in (r, g, b):
-            bits.append(kanal & 1)
-
-    if len(bits) < HEADER_BITS:
-        raise ValueError("Billedet er for lille til at indeholde en gyldig header")
-
-    header_bytes = bits_til_bytes(bits[:HEADER_BITS])
-    payload_len = int.from_bytes(header_bytes, byteorder="big")
-    total_bits = HEADER_BITS + payload_len * 8
-
-    if total_bits > len(bits):
-        raise ValueError("Ugyldig eller beskadiget beskedlængde i billedet")
-
-    payload_bits = bits[HEADER_BITS:total_bits]
-    return bits_til_bytes(payload_bits).decode("utf-8")
