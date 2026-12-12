@@ -176,6 +176,8 @@ def print_report(results: dict) -> None:
 
 #definere main-funktionen, der håndterer kommandolinjeargumenter og udfører analysen
 if __name__ == "__main__":
+    #test for at sikre, at scriptet kun køres direkte og ikke importeres som et modul
+    print("Programmet starter!")
     #importerer argparse-biblioteket, som bruges til at håndtere kommandolinjeargumenter
     import argparse
     #opretter en argumentparser med en beskrivelse af programmet
