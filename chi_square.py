@@ -2,7 +2,10 @@
 Chi-square steganalysis for 8-bit LSB replacement images.
 vigtig påmindelse:
 p-value er en upper-tail goodness-of-fit værdi for
-pair-equalisation model, ikke en fuldt ud sandsynlighed for embedding er lavet på billedet'''
+pair-equalisation model, ikke en fuldt ud sandsynlighed for embedding er lavet på billedet
+- Høj p-værdi: Histogrammet er foreneligt med LSB replacement-modellen.
+- Lav p-værdi: Histogrammet afviger kraftigt fra det forventede mønster ved LSB replacement.
+'''
 
 from pathlib import Path
 #NumPy er et bibliotek til matematiske beregninger og håndtering af arrays.
