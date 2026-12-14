@@ -1,5 +1,6 @@
 import random
 from PIL import Image
+from pathlib import Path
 
 HEADER_BITS = 32
 
@@ -78,7 +79,15 @@ def encode(sti_ind: str, besked: str, sti_ud: str) -> None:
     img = Image.open(sti_ind).convert("RGB")
     pixels = list(img.getdata())
 
-    payload_bytes = besked.encode("utf-8")
+    if isinstance(besked, str) and Path(besked).is_file():
+        filsti = Path(besked)
+        payload_bytes = filsti.read_bytes()
+    elif isinstance(besked, str):
+        payload_bytes = besked.encode("utf-8")
+
+    else:
+        raise TypeError("Input skal være en tekststreng eller filsti")
+
     header_bytes = len(payload_bytes).to_bytes(4, byteorder="big")
     bits = bytes_til_bits(header_bytes + payload_bytes)
 
